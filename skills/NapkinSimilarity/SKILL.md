@@ -11,8 +11,12 @@ git clone https://github.com/j-a-dietrich/NapkinSimilarity && cd NapkinSimilarit
 pip install -e .
 
 ## Usage
+from compression_distance import score_spectra
 
-from matchms.importing import load_from_mgf
-import NapkinSimilarity
+compression_matrix = np.zeros((n, n))
+  for i in range(n):
+      for j in range(i, n):
+          score, _, _, _ = score_spectra(spectra_subset[i], spectra_subset[j], ppm=10)
+          compression_matrix[i, j] = score
+          compression_matrix[j, i] = score
 
-needs to be updated
