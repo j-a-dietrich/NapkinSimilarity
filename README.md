@@ -38,5 +38,5 @@ from NapkinSimilarity.compression_distance import score_spectra
 spectra = list(load_from_mgf("pesticides.mgf"))
 for spec_1 in spectra:
   for spec_2 in spectra:
-    score_spectra(spec_1, spec_2)
+    score, peak_mz, peak_match_score, certainty_score = score_spectra(spec_1, spec_2)
 ```
