@@ -19,3 +19,6 @@ dependencies = [
 
 [project.urls]
 "Homepage" = "https://github.com/j-a-dietrich/NapkinSimilarity"
+
+[tool.setuptools]
+py-modules = ["compression_distance"]
