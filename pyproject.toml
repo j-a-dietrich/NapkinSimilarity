@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "NapkinSimilarity"
-version = "0.1.0"
+version = "1.0.0"
 description = "MS2 similarity that can be explained on a napkin"
 authors = [
     {name = "Jonas", email = "jonas.dietrich@wur.nl"}
@@ -17,8 +17,8 @@ dependencies = [
     "numba>=0.61.0"
 ]
 
-[project.urls]
-"Homepage" = "https://github.com/j-a-dietrich/NapkinSimilarity"
-
-[tool.setuptools]
-py-modules = ["compression_distance"]
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "NapkinSimilarity*",
+]
