@@ -83,6 +83,30 @@ def _calc_score(mz1, int1, mz2, int2, ppm):
     )
 
 
+def _sorted_arrays(fragments):
+    """Sorted (mz, intensities) float64 arrays of a matchms Fragments object (empty if None)."""
+    if fragments is None:
+        empty = np.empty(0, dtype=np.float64)
+        return empty, empty
+    mz = np.asarray(fragments.mz, dtype=np.float64)
+    intensities = np.asarray(fragments.intensities, dtype=np.float64)
+    order = np.argsort(mz)
+    return mz[order], intensities[order]
+
+
+def prepare_spectrum(spec):
+    """
+    Extract the sorted peak and loss arrays of a matchms spectrum once.
+
+    Use together with `score_prepared` when the same spectra are compared many
+    times (e.g. library matching): matchms copies the peaks and recomputes the
+    losses every time they are accessed, which dominates the runtime otherwise.
+    """
+    peak_mz, peak_int = _sorted_arrays(spec.peaks)
+    loss_mz, loss_int = _sorted_arrays(spec.losses)
+    return peak_mz, peak_int, loss_mz, loss_int
+
+
 def score_spectra(spec1, spec2, ppm=10):
     """
     Compare two spectra using peaks + losses.
@@ -92,33 +116,26 @@ def score_spectra(spec1, spec2, ppm=10):
     score : float
         1 = best match, 0 = worst match.
     match_mz : ndarray
-        m/z values of all matched peaks/losses.
+        m/z values of the matched peaks (taken from spec2).
     match_score : ndarray
-        Scores/intensity contributions of all matches.
+        Scores/intensity contributions of the matched peaks.
     certainty_score : float
         1 = very certain match, 0 = no matching evidence.
     """
-    # Sort once
-    p1 = np.argsort(spec1.peaks.mz)
-    p2 = np.argsort(spec2.peaks.mz)
+    return score_prepared(prepare_spectrum(spec1), prepare_spectrum(spec2), ppm)
 
-    l1 = np.argsort(spec1.losses.mz)
-    l2 = np.argsort(spec2.losses.mz)
+
+def score_prepared(prepared1, prepared2, ppm=10):
+    """Same as `score_spectra`, but for the output of `prepare_spectrum`."""
+    p1_mz, p1_int, l1_mz, l1_int = prepared1
+    p2_mz, p2_int, l2_mz, l2_int = prepared2
 
     peak_score, peak_mz, peak_match_score, peak_certainty = _calc_score(
-        spec1.peaks.mz[p1],
-        spec1.peaks.intensities[p1],
-        spec2.peaks.mz[p2],
-        spec2.peaks.intensities[p2],
-        ppm,
+        p1_mz, p1_int, p2_mz, p2_int, ppm
     )
 
     loss_score, loss_mz, loss_match_score, loss_certainty = _calc_score(
-        spec1.losses.mz[l1],
-        spec1.losses.intensities[l1],
-        spec2.losses.mz[l2],
-        spec2.losses.intensities[l2],
-        ppm,
+        l1_mz, l1_int, l2_mz, l2_int, ppm
     )
 
     score = 0.5 * (peak_score + loss_score)

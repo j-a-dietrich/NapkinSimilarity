@@ -27,13 +27,13 @@ The same concept can be applied to fragments and losses in tandem mass spectrome
 ```
 conda create -n "napkin" python=3.11
 conda activate napkin
-python -m pip install git+https://github.com/j-a-dietrich/NapkinSimilarity.git
+python -m pip install git+https://github.com/j-a-dietrich/NapkinSimilarity.git matchms
 ```
 
 ## How to use it?
 ```
 from matchms.importing import load_from_mgf
-from NapkinSimilarity.compression_distance import score_spectra
+from NapkinSimilarity import score_spectra
 
 spectra = list(load_from_mgf("pesticides.mgf"))
 for spec_1 in spectra:
