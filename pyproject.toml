@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "NapkinSimilarity"
-version = "1.0.0"
+version = "1.1.0"
 description = "MS2 similarity that can be explained on a napkin"
 authors = [
     {name = "Jonas", email = "jonas.dietrich@wur.nl"}

@@ -1,5 +1,5 @@
 import numpy as np
-from numba import njit
+from numba import njit, prange
 
 
 @njit
@@ -81,6 +81,82 @@ def _calc_score(mz1, int1, mz2, int2, ppm):
         match_score[:k],
         certainty_score,
     )
+
+
+@njit(cache=True)
+def _score_only(mz1, int1, s1, e1, mz2, int2, s2, e2, ppm):
+    """`_calc_score` without the match arrays, on slices [s:e] of flat arrays.
+
+    Returns (score, n_matched, n1, n2).
+    """
+    d1 = 0.0
+    for t in range(s1, e1):
+        d1 += int1[t]
+    d2 = 0.0
+    for t in range(s2, e2):
+        d2 += int2[t]
+    shared = 0.0
+    k = 0
+    i = s1
+    j = s2
+    while i < e1 and j < e2:
+        diff = mz1[i] - mz2[j]
+        if abs(diff) <= mz1[i] * ppm * 1e-6:
+            shared += 0.5 * (int1[i] + int2[j])
+            k += 1
+            i += 1
+            j += 1
+        elif diff < 0:
+            i += 1
+        else:
+            j += 1
+    total = d1 + d2
+    score = 1.0 if total == 0.0 else 2.0 * shared / total
+    return score, k, e1 - s1, e2 - s2
+
+
+@njit(parallel=True, cache=True)
+def _score_against_library(qp_mz, qp_int, ql_mz, ql_int,
+                           p_mz, p_int, p_off, l_mz, l_int, l_off, ppm):
+    n = len(p_off) - 1
+    scores = np.empty(n, dtype=np.float64)
+    certainty = np.empty(n, dtype=np.float64)
+    n_peak_matches = np.empty(n, dtype=np.int64)
+    nqp = len(qp_mz)
+    nql = len(ql_mz)
+    for r in prange(n):
+        ps, pk, pn1, pn2 = _score_only(qp_mz, qp_int, 0, nqp, p_mz, p_int, p_off[r], p_off[r + 1], ppm)
+        ls, lk, ln1, ln2 = _score_only(ql_mz, ql_int, 0, nql, l_mz, l_int, l_off[r], l_off[r + 1], ppm)
+        scores[r] = 0.5 * (ps + ls)
+        pc = 0.0 if pk == 0 else pk / (pk + abs(pn1 - pn2))
+        lc = 0.0 if lk == 0 else lk / (lk + abs(ln1 - ln2))
+        certainty[r] = 0.5 * (pc + lc)
+        n_peak_matches[r] = pk
+    return scores, certainty, n_peak_matches
+
+
+def prepare_library(prepared_spectra):
+    """Pack the output of `prepare_spectrum` for many spectra into flat arrays for `score_against_library`."""
+    def pack(a, b):
+        mz = [p[a] for p in prepared_spectra]
+        it = [p[b] for p in prepared_spectra]
+        off = np.zeros(len(mz) + 1, dtype=np.int64)
+        off[1:] = np.cumsum([len(x) for x in mz])
+        cat = lambda xs: np.concatenate(xs) if xs else np.empty(0, dtype=np.float64)
+        return cat(mz), cat(it), off
+    return pack(0, 1) + pack(2, 3)
+
+
+def score_against_library(prepared_query, prepared_library, ppm=10):
+    """
+    Score one prepared query against every spectrum of a `prepare_library` result
+    in one compiled (parallel) call.
+
+    Returns arrays (score, certainty_score, n_peak_matches), one value per library
+    spectrum, identical to what `score_prepared` gives pair by pair.
+    """
+    qp_mz, qp_int, ql_mz, ql_int = prepared_query
+    return _score_against_library(qp_mz, qp_int, ql_mz, ql_int, *prepared_library, float(ppm))
 
 
 def _sorted_arrays(fragments):
